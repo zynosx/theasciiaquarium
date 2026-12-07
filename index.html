@@ -1,0 +1,1974 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#03111a">
+<title>Still Water — an ASCII aquarium</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%}
+  html{background:#03111a}
+  body{
+    margin:0;overflow:hidden;background:#03111a;color:#dff1ee;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #tank{position:fixed;inset:0;display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+
+  /* ---------- chrome ---------- */
+  .ui{
+    position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:space-between;
+    pointer-events:none;
+    padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+            max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    transition:opacity .8s ease;
+  }
+  body.idle .ui{opacity:0}
+  body.idle .panel{pointer-events:none}
+  body.idle #tank{cursor:none}
+  .bar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand .spine{width:1px;height:30px;flex:none;background:linear-gradient(180deg,transparent,rgba(150,230,215,.65),transparent)}
+  .brand .name{
+    font-family:Georgia,"Times New Roman",serif;font-size:13px;letter-spacing:.38em;
+    color:#e4f6f1;text-shadow:0 1px 14px rgba(0,18,22,.7);white-space:nowrap;
+  }
+  .brand .sub{margin-top:5px;font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:rgba(170,214,208,.62);white-space:nowrap}
+  .stats{
+    font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;text-align:right;white-space:nowrap;
+    color:rgba(184,222,216,.72);font-variant-numeric:tabular-nums;text-shadow:0 1px 10px rgba(0,12,16,.8);
+  }
+
+  .foot{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .panel{
+    pointer-events:auto;display:flex;align-items:center;gap:2px;padding:5px;
+    max-width:calc(100vw - 24px);
+    background:linear-gradient(180deg,rgba(10,32,36,.58),rgba(4,17,21,.66));
+    border:1px solid rgba(151,216,205,.16);border-radius:999px;
+    -webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);
+    box-shadow:0 20px 60px rgba(0,8,10,.55),inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .panel .sep{width:1px;height:18px;flex:none;background:rgba(151,216,205,.15);margin:0 3px}
+  .c{
+    appearance:none;-webkit-appearance:none;border:0;background:transparent;color:rgba(210,238,232,.82);
+    font:inherit;font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+    padding:10px 12px;min-height:38px;border-radius:999px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;
+    transition:background .18s ease,color .18s ease,transform .18s ease;
+  }
+  .c:hover{background:rgba(148,226,208,.09);color:#f2fffc}
+  .c:active{transform:translateY(1px)}
+  .c:focus-visible{outline:2px solid #8ff0d2;outline-offset:2px}
+  .c[aria-pressed="true"]{color:#9df3da;background:rgba(143,240,210,.09)}
+  .c .dot{width:5px;height:5px;flex:none;border-radius:50%;border:1px solid currentColor;opacity:.6}
+  .c[aria-pressed="true"] .dot{background:currentColor;opacity:1}
+  .c .label{white-space:nowrap}
+
+  .hint{
+    margin:0;font-size:10.5px;line-height:1.7;letter-spacing:.04em;text-align:center;
+    color:rgba(190,222,217,.52);text-shadow:0 1px 8px rgba(0,10,12,.9);
+  }
+  .hint kbd{
+    font:inherit;font-size:9.5px;letter-spacing:.04em;padding:1px 4px;margin:0 1px;
+    border:1px solid rgba(190,230,224,.24);border-bottom-color:rgba(190,230,224,.38);
+    border-radius:4px;color:rgba(215,242,238,.7);background:rgba(10,28,32,.55);
+  }
+  .touch-only{display:none}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+  @media (max-width:760px){
+    .brand .name{font-size:11px;letter-spacing:.28em}
+    .brand .sub{font-size:8px;letter-spacing:.22em}
+    .brand .spine{height:24px}
+    .stats{font-size:9px;letter-spacing:.1em}
+    .c{font-size:9.5px;padding:9px 9px;min-height:36px;letter-spacing:.08em}
+    .hint{font-size:9.5px}
+    .desk-only{display:none}
+    .touch-only{display:inline}
+  }
+  @media (max-width:430px){
+    .panel{flex-wrap:wrap;justify-content:center;row-gap:1px;border-radius:20px;padding:4px}
+    .panel .sep{display:none}
+    .c{min-height:34px;padding:8px 9px}
+  }
+  @media (max-height:470px){
+    .ui{padding-top:10px;padding-bottom:10px}
+    .brand .sub{display:none}
+    .c{min-height:32px;padding:6px 10px}
+    .hint{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ui,.c{transition:none}
+  }
+  .fallback{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:#cfeae4;font-size:14px;line-height:1.7}
+  .no-canvas .fallback{display:grid}
+  .no-canvas #ui{display:none}
+</style>
+</head>
+<body>
+<canvas id="tank" role="img" aria-label="A living character-art aquarium. Fish drift through swaying plants above a gravel bed. Click or tap the water to sprinkle food."></canvas>
+
+<div class="ui" id="ui">
+  <header class="bar">
+    <div class="brand">
+      <span class="spine" aria-hidden="true"></span>
+      <div>
+        <div class="name">STILL WATER</div>
+        <div class="sub">an ascii aquarium</div>
+      </div>
+    </div>
+    <div class="stats" id="stats" aria-live="off">16 fish · 6 shrimp</div>
+  </header>
+
+  <footer class="foot">
+    <div class="panel" role="group" aria-label="Aquarium controls">
+      <button id="btnPause" class="c" type="button" aria-pressed="false" title="Pause or resume (Space)">
+        <span class="dot" aria-hidden="true"></span><span class="label">Pause</span>
+      </button>
+      <button id="btnFeed" class="c" type="button" title="Sprinkle food (E)"><span class="label">Feed</span></button>
+      <button id="btnReset" class="c" type="button" title="Reset the tank (R)"><span class="label">Reset</span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="btnFull" class="c" type="button" aria-label="Enter fullscreen" title="Fullscreen (F)"><span class="label">Fullscreen</span></button>
+      <button id="btnSound" class="c" type="button" aria-pressed="false" title="Sound on or off (M)">
+        <span class="dot" aria-hidden="true"></span><span class="label">Sound</span>
+      </button>
+      <button id="btnIdle" class="c" type="button" aria-pressed="true" title="Hide controls when idle (H to hide now)">
+        <span class="dot" aria-hidden="true"></span><span class="label">Auto-hide</span>
+      </button>
+    </div>
+    <p class="hint">
+      <span class="desk-only">Click the water to feed · <kbd>Space</kbd> pause · <kbd>R</kbd> reset · <kbd>F</kbd> fullscreen · <kbd>M</kbd> sound</span>
+      <span class="touch-only">Tap the water to feed · the controls fade when idle</span>
+    </p>
+  </footer>
+</div>
+
+<p id="live" class="sr-only" role="status" aria-live="polite"></p>
+<div class="fallback" role="alert">This browser could not start the canvas aquarium.<br>Please try a current version of Chrome, Firefox, Safari, or Edge.</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Utilities
+     ===================================================================== */
+  var TAU = Math.PI * 2;
+  var FONT = '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", ui-monospace, monospace';
+  var WATER = [9, 40, 50];
+  var FOOD_CAP = 44;
+  var IDLE_MS = 6500;
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rnd(min, max) {
+    if (max === undefined) { max = min; min = 0; }
+    return min + Math.random() * (max - min);
+  }
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function hexToRgb(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbStr(c) {
+    return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+  }
+  function mixRgb(a, b, t) {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  function makeShades(rgb) {
+    var out = [], i, t, f, lift;
+    for (i = 0; i < 7; i++) {
+      t = i / 6; f = 0.42 + 0.78 * t; lift = 52 * t * t;
+      out.push(rgbStr([
+        clamp(rgb[0] * f + lift, 0, 255),
+        clamp(rgb[1] * f + lift, 0, 255),
+        clamp(rgb[2] * f + lift, 0, 255)
+      ]));
+    }
+    return out;
+  }
+
+  /* =====================================================================
+     Canvas and view
+     ===================================================================== */
+  var canvas = document.getElementById('tank');
+  var ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) { document.body.classList.add('no-canvas'); return; }
+
+  var view = { w: 960, h: 640, dpr: 1, fs: 16, cw: 9.6, lh: 17, cols: 100, rows: 38, font: '16px monospace' };
+  var cam = { x: 0, y: 0 };
+  var pointer = { x: 0, y: 0 };
+  var needsRender = true;
+  var rafId = 0;
+  var lastTs = 0;
+  var idleTimer = 0;
+  var resizeQueued = false;
+
+  function groundAt(nx) {
+    var x = clamp(nx, 0, 1);
+    return clamp(0.805 + 0.015 * Math.sin(x * 6.1 + 0.8) + 0.008 * Math.sin(x * 13.7 + 2.1), 0.765, 0.845);
+  }
+
+  function computeView() {
+    var w = Math.max(240, window.innerWidth || 320);
+    var h = Math.max(240, window.innerHeight || 240);
+    view.w = w; view.h = h;
+    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var targetCols = clamp(Math.round(w / 11), 44, 196);
+    var fs = w / (targetCols * 0.6);
+    fs = Math.min(fs, h / 33);
+    fs = clamp(fs, 7, 26);
+    view.fs = fs;
+    view.cw = fs * 0.6;
+    view.lh = fs * 1.07;
+    view.cols = Math.ceil(w / view.cw);
+    view.rows = Math.ceil(h / view.lh);
+    view.font = fs + 'px ' + FONT;
+    canvas.width = Math.round(w * view.dpr);
+    canvas.height = Math.round(h * view.dpr);
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    needsRender = true;
+  }
+
+  /* =====================================================================
+     Simulation state
+     ===================================================================== */
+  var state = {
+    seed: (Math.random() * 1e9) | 0,
+    t: 0,
+    paused: false,
+    autoHide: true,
+    fishes: [],
+    shrimp: [],
+    food: [],
+    bubbles: [],
+    ripples: [],
+    motes: [],
+    rocks: [],
+    rockSprites: [],
+    woodSprite: null,
+    subSprite: null,
+    plantsBg: [],
+    plantsMid: [],
+    grass: [],
+    farPlants: [],
+    cap: 16,
+    lastFeed: 0,
+    breedCooldown: 90,
+    newcomerTimer: 70,
+    bubbleTimer: 1.2,
+    uiClock: 0,
+    cleanup: 0.5,
+    ecology: 1,
+    gardenTimer: 9
+  };
+
+  var species = {
+    neon: {
+      body: ['><(((°>', '}<(((°>'], size: 0.76, cells: 7.2, band: [0.30, 0.62],
+      color: '#63e6ff', school: 0.95, bottom: false, label: 'neon tetra'
+    },
+    rasbora: {
+      body: ['><((°>', '}<((°>'], size: 0.88, cells: 6.0, band: [0.34, 0.64],
+      color: '#ffb178', school: 0.8, bottom: false, label: 'harlequin rasbora'
+    },
+    guppy: {
+      body: ['><((●>', '}<((●>'], size: 0.82, cells: 5.2, band: [0.20, 0.56],
+      color: '#ffb4d6', school: 0.35, bottom: false, label: 'guppy'
+    },
+    angel: {
+      body: ['>((°))>', '}((°))>'], size: 1.14, cells: 3.6, band: [0.20, 0.56],
+      color: '#f7eccd', school: 0.18, bottom: false, label: 'angelfish'
+    },
+    cory: {
+      body: ['\\_°_/>', '\\_o_/>'], size: 0.82, cells: 3.1, band: [0.70, 0.785],
+      color: '#d9c49c', school: 0.4, bottom: true, label: 'corydoras'
+    }
+  };
+
+  /* =====================================================================
+     Cached gradients and light rays
+     ===================================================================== */
+  var waterGrad = null, glowGrad = null, hazeGrad = null, vignGrad = null;
+  var rays = [];
+
+  function buildGradients() {
+    var w = view.w, h = view.h;
+    waterGrad = ctx.createLinearGradient(0, 0, 0, h);
+    waterGrad.addColorStop(0, '#0b2c35');
+    waterGrad.addColorStop(0.34, '#07222c');
+    waterGrad.addColorStop(0.72, '#051a23');
+    waterGrad.addColorStop(1, '#03121a');
+
+    glowGrad = ctx.createRadialGradient(w * 0.52, -h * 0.06, 0, w * 0.52, h * 0.12, h * 1.0);
+    glowGrad.addColorStop(0, 'rgba(128,228,214,0.17)');
+    glowGrad.addColorStop(0.45, 'rgba(84,178,178,0.06)');
+    glowGrad.addColorStop(1, 'rgba(20,60,70,0)');
+
+    hazeGrad = ctx.createLinearGradient(0, h * 0.5, 0, h);
+    hazeGrad.addColorStop(0, 'rgba(3,14,18,0)');
+    hazeGrad.addColorStop(0.62, 'rgba(3,12,16,0.15)');
+    hazeGrad.addColorStop(1, 'rgba(2,8,11,0.44)');
+
+    vignGrad = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.16, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+    vignGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vignGrad.addColorStop(0.6, 'rgba(0,8,11,0.10)');
+    vignGrad.addColorStop(1, 'rgba(0,5,8,0.56)');
+
+    rays = [];
+    for (var i = 0; i < 4; i++) {
+      var x = w * (0.10 + 0.25 * i) + (i % 2 ? w * 0.03 : 0);
+      var grad = ctx.createLinearGradient(x, 0, x - w * 0.18, h * 0.94);
+      grad.addColorStop(0, 'rgba(176,244,238,0.11)');
+      grad.addColorStop(0.5, 'rgba(140,220,220,0.04)');
+      grad.addColorStop(1, 'rgba(120,200,205,0)');
+      rays.push({ grad: grad, x: x, w: w * (0.045 + 0.045 * Math.abs(Math.sin(i * 1.9 + 1))) });
+    }
+  }
+
+  /* =====================================================================
+     Static scenery generation
+     ===================================================================== */
+  function makeShadePlant(x, h, type, hex, opts) {
+    opts = opts || {};
+    var rgb = hexToRgb(hex);
+    return {
+      x: x, h: h, type: type, rgb: rgb, shades: makeShades(rgb),
+      phase: rnd(0, TAU), rate: rnd(0.45, 1.05), amp: rnd(0.55, 1.25),
+      stems: opts.stems || (2 + ((Math.random() * 2) | 0)),
+      par: opts.par === undefined ? 0.8 : opts.par,
+      alpha: opts.alpha === undefined ? 0.94 : opts.alpha,
+      leaves: opts.leaves !== false
+    };
+  }
+
+  function buildScene() {
+    var rng = mulberry32(state.seed);
+    var i, x, h;
+
+    state.rocks = [
+      { x: 0.655, w: 0.175, h: 0.170, tone: 0, seed: (rng() * 1e9) | 0 },
+      { x: 0.738, w: 0.090, h: 0.098, tone: 1, seed: (rng() * 1e9) | 0 },
+      { x: 0.598, w: 0.060, h: 0.055, tone: 2, seed: (rng() * 1e9) | 0 },
+      { x: 0.128, w: 0.110, h: 0.062, tone: 1, seed: (rng() * 1e9) | 0 },
+      { x: 0.208, w: 0.058, h: 0.034, tone: 0, seed: (rng() * 1e9) | 0 },
+      { x: 0.884, w: 0.070, h: 0.042, tone: 2, seed: (rng() * 1e9) | 0 }
+    ];
+
+    var bgDefs = [
+      [0.030, 0.44, 3], [0.062, 0.33, 2], [0.095, 0.50, 3], [0.140, 0.38, 2],
+      [0.185, 0.29, 2], [0.235, 0.35, 2], [0.290, 0.42, 3], [0.335, 0.31, 2],
+      [0.460, 0.34, 2], [0.515, 0.40, 3], [0.570, 0.30, 2],
+      [0.840, 0.40, 3], [0.885, 0.47, 3], [0.925, 0.34, 2], [0.962, 0.30, 2]
+    ];
+    var bgCols = ['#2c7566', '#275f56', '#2f7d6a', '#255a52', '#2b6f60'];
+    state.plantsBg = [];
+    for (i = 0; i < bgDefs.length; i++) {
+      if (view.cols < 66 && i % 2 === 1) continue;
+      state.plantsBg.push(makeShadePlant(
+        clamp(bgDefs[i][0] + rnd(-0.008, 0.008), 0.02, 0.98),
+        bgDefs[i][1] * rnd(0.9, 1.08), 'stem', bgCols[i % bgCols.length],
+        { stems: bgDefs[i][2], par: 0.52, alpha: 0.7 }
+      ));
+    }
+
+    var midDefs = [
+      { x: 0.024, h: 0.150, t: 'rosette', c: '#57a86c' },
+      { x: 0.095, h: 0.200, t: 'stem', c: '#3f9d6b', s: 4 },
+      { x: 0.162, h: 0.115, t: 'rosette', c: '#4b9a61' },
+      { x: 0.245, h: 0.170, t: 'stem', c: '#357f5c', s: 4 },
+      { x: 0.302, h: 0.100, t: 'rosette', c: '#5aae72' },
+      { x: 0.372, h: 0.195, t: 'rosette', c: '#4d9f63' },
+      { x: 0.438, h: 0.220, t: 'stem', c: '#3c9a72', s: 4 },
+      { x: 0.476, h: 0.255, t: 'stem', c: '#b4593f', s: 4 },
+      { x: 0.535, h: 0.185, t: 'stem', c: '#c4784c', s: 3 },
+      { x: 0.612, h: 0.120, t: 'rosette', c: '#55a86b' },
+      { x: 0.716, h: 0.125, t: 'rosette', c: '#429465' },
+      { x: 0.774, h: 0.180, t: 'rosette', c: '#3d8f63' },
+      { x: 0.836, h: 0.250, t: 'stem', c: '#2f8a63', s: 5 },
+      { x: 0.910, h: 0.170, t: 'stem', c: '#3f9d6b', s: 3 },
+      { x: 0.972, h: 0.125, t: 'stem', c: '#4aa06d', s: 2 }
+    ];
+    state.plantsMid = [];
+    for (i = 0; i < midDefs.length; i++) {
+      if (view.cols < 60 && i % 2 === 1) continue;
+      var d = midDefs[i];
+      state.plantsMid.push(makeShadePlant(
+        clamp(d.x + rnd(-0.01, 0.01), 0.03, 0.97),
+        d.h * rnd(0.92, 1.1), d.t, d.c,
+        { stems: d.s || 3, par: 0.84, alpha: 0.96 }
+      ));
+    }
+
+    var grassDefs = [
+      [0.060, 0.046], [0.118, 0.038], [0.200, 0.055], [0.310, 0.042],
+      [0.398, 0.050], [0.492, 0.055], [0.548, 0.034], [0.616, 0.040],
+      [0.700, 0.052], [0.758, 0.036], [0.794, 0.045], [0.868, 0.052], [0.946, 0.044]
+    ];
+    state.grass = [];
+    for (i = 0; i < grassDefs.length; i++) {
+      if (view.cols < 60 && i % 2 === 0) continue;
+      state.grass.push(makeShadePlant(
+        grassDefs[i][0] + rnd(-0.012, 0.012), grassDefs[i][1] * rnd(0.85, 1.2),
+        'grass', pick(['#3b7f5d', '#4b9468', '#357354']),
+        { par: 1.04, alpha: 0.95 }
+      ));
+    }
+
+    state.farPlants = [];
+    for (i = 0; i < 16; i++) {
+      state.farPlants.push({
+        x: rng(), h: 0.06 + rng() * 0.2, stems: 2 + ((rng() * 3) | 0),
+        rgb: mixRgb([34, 96, 100], [15, 50, 60], rng())
+      });
+    }
+
+    var moteCount = clamp(Math.round(view.cols * view.rows / 110), 36, 130);
+    state.motes = [];
+    for (i = 0; i < moteCount; i++) {
+      state.motes.push({
+        x: Math.random(), y: Math.random(), z: Math.random(),
+        sp: rnd(0.004, 0.014), ph: rnd(0, TAU),
+        ch: pick(['·', '.', '·', '°', '˙'])
+      });
+    }
+    state.ripples.length = 0;
+    state.bubbles.length = 0;
+  }
+
+  /* =====================================================================
+     Baked scenery: stones, driftwood, substrate
+     ===================================================================== */
+  var STONE_TONES = [
+    { dark: [30, 44, 48], mid: [62, 80, 82], light: [104, 120, 116], hi: [146, 158, 148] },
+    { dark: [38, 40, 41], mid: [74, 78, 74], light: [116, 118, 106], hi: [160, 158, 140] },
+    { dark: [24, 34, 39], mid: [50, 64, 67], light: [88, 102, 101], hi: [128, 142, 136] }
+  ];
+
+  function drawStone(c, st) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var cx = st.x * w;
+    var base = groundAt(st.x) * h + lh * 0.3;
+    var halfW = st.w * h * 0.5;
+    var hpx = st.h * h;
+    var pal = STONE_TONES[st.tone % STONE_TONES.length];
+    var rng = mulberry32(st.seed);
+    var rows = Math.max(3, Math.round(hpx / lh));
+    var sway = Math.sin(st.seed) * cw * 0.5;
+
+    for (var i = 0; i < rows; i++) {
+      var v = i / Math.max(1, rows - 1);              /* 0 top, 1 base */
+      var shape = 0.50 + 0.50 * Math.pow(v, 0.8);
+      var bulge = 1 + 0.09 * Math.sin(v * 6.2 + st.seed % 6.28);
+      var hw = halfW * shape * bulge;
+      var rowY = base - hpx + i * lh;
+      var centerX = cx + Math.sin(v * 3.8 + st.seed % 9) * cw * 0.9 + sway * (1 - v) + (1 - v) * cw * 1.1;
+      var c0 = Math.floor((centerX - hw) / cw);
+      var c1 = Math.ceil((centerX + hw) / cw);
+      for (var col = c0; col <= c1; col++) {
+        var cellX = (col + 0.5) * cw;
+        var u = (cellX - centerX) / Math.max(1, hw);
+        if (Math.abs(u) > 1) continue;
+        var edge = Math.abs(u) > 0.86;
+        var ch, colr;
+        if (edge) {
+          ch = '░';
+          colr = mixRgb(pal.mid, pal.dark, 0.7);
+        } else if (v < 0.12) {
+          ch = rng() < 0.6 ? '▒' : '▓';
+          colr = mixRgb(pal.light, pal.hi, 0.25 + rng() * 0.35);
+        } else if (u < -0.25) {
+          ch = rng() < 0.55 ? '▒' : '▓';
+          colr = mixRgb(pal.light, pal.mid, 0.22 + rng() * 0.45);
+        } else {
+          ch = rng() < 0.7 ? '▓' : '▒';
+          colr = mixRgb(pal.mid, pal.dark, v * 0.5 + rng() * 0.18);
+        }
+        if (rng() < 0.05) ch = rng() < 0.5 ? '▔' : '=';
+        c.globalAlpha = 0.9;
+        c.fillStyle = rgbStr(colr);
+        c.fillText(ch, cellX, rowY);
+      }
+    }
+
+    /* moss and algae gathering around the foot of the stone */
+    c.globalAlpha = 0.72;
+    for (var m = 0; m < 30; m++) {
+      var mx = cx + rnd(-halfW, halfW) * 1.02;
+      var my = base - rnd(0, hpx * 0.24);
+      c.fillStyle = rng() < 0.5 ? '#3f7a4e' : '#59a566';
+      c.fillText(pick(['.', '*', ',', '~', '`']), mx, my);
+    }
+    c.globalAlpha = 0.55;
+    for (var crm = 0; crm < 16; crm++) {
+      var cmx = cx + rnd(-halfW * 0.55, halfW * 0.55) + sway * 0.4;
+      var cmy = base - hpx + rnd(0, hpx * 0.14);
+      c.fillStyle = rng() < 0.5 ? '#3f7a4e' : '#6da96b';
+      c.fillText(pick(['.', ',', "'", '~']), cmx, cmy);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawDriftwood(c) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var branches = [
+      { pts: [[0.200, 0.848], [0.235, 0.760], [0.298, 0.672], [0.356, 0.616], [0.426, 0.566], [0.492, 0.526]], th: 1.6 },
+      { pts: [[0.344, 0.632], [0.402, 0.626], [0.454, 0.602], [0.502, 0.586]], th: 1.0 },
+      { pts: [[0.298, 0.676], [0.266, 0.616], [0.246, 0.562]], th: 0.85 },
+      { pts: [[0.428, 0.566], [0.452, 0.516], [0.468, 0.474]], th: 0.6 }
+    ];
+    var browns = [[58, 42, 30], [92, 64, 41], [120, 86, 57], [146, 109, 76]];
+    var rng = mulberry32(state.seed ^ 0x51ed);
+
+    for (var b = 0; b < branches.length; b++) {
+      var pts = branches[b].pts;
+      var thick = branches[b].th;
+      for (var s = 0; s < pts.length - 1; s++) {
+        var p0 = pts[s], p1 = pts[s + 1];
+        var x0 = p0[0] * w, y0 = p0[1] * h, x1 = p1[0] * w, y1 = p1[1] * h;
+        var dx = x1 - x0, dy = y1 - y0;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var steps = Math.max(2, Math.round(len / (cw * 0.52)));
+        var ang = Math.atan2(dy, dx);
+        for (var k = 0; k <= steps; k++) {
+          var t = k / steps;
+          var px = x0 + dx * t, py = y0 + dy * t;
+          var span = Math.round(thick);
+          for (var o = -span; o <= span; o++) {
+            var off = o * cw * 0.42;
+            var shade = browns[clamp(Math.abs(o), 0, 3)];
+            var ch;
+            if (o === 0) ch = rng() < 0.5 ? '▓' : '≡';
+            else if (o === -1) ch = rng() < 0.5 ? '▒' : '~';
+            else ch = rng() < 0.5 ? '░' : '=';
+            c.save();
+            c.translate(px + Math.sin(ang + Math.PI / 2) * off, py - Math.cos(ang + Math.PI / 2) * off);
+            c.rotate(ang * 0.82);
+            c.fillStyle = rgbStr(shade);
+            c.globalAlpha = 0.92;
+            c.fillText(ch, 0, 0);
+            c.restore();
+          }
+        }
+      }
+    }
+
+    /* soft moss on the shaded side of the wood */
+    c.globalAlpha = 0.7;
+    for (var i = 0; i < 60; i++) {
+      var bx = rnd(0.22, 0.47) * w;
+      var by = rnd(0.55, 0.83) * h;
+      c.fillStyle = rng() < 0.5 ? '#3d7a4c' : '#5aa267';
+      c.fillText(pick(['.', ',', '*', '`']), bx, by);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawSubstrate(c) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var cols = Math.ceil(w / cw) + 1;
+    var rows = Math.ceil(h / lh) + 1;
+    var rng = mulberry32(state.seed ^ 0x7f4a7c15);
+    var sands = ['#c4b28a', '#ad9a76', '#948463', '#7b6f54', '#635b4a', '#4d473b', '#39352d'];
+
+    for (var col = 0; col < cols; col++) {
+      var nx = (col + 0.5) * cw / w;
+      var gy = groundAt(nx) * h;
+      var start = Math.floor(gy / lh) - 1;
+      for (var row = start; row < rows; row++) {
+        var y = (row + 0.5) * lh;
+        if (y < gy - lh * 0.35) continue;
+        var depth = clamp((y - gy) / Math.max(1, h - gy), 0, 1);
+        var k = rng();
+        var ch, colr;
+        if (depth < 0.07) {
+          ch = k < 0.8 ? '▂' : '▁';
+          colr = '#d3c39c';
+        } else if (depth < 0.14) {
+          ch = k < 0.6 ? '░' : '▂';
+          colr = rng() < 0.5 ? '#c0ae86' : '#ab9974';
+        } else if (depth < 0.34) {
+          ch = k < 0.42 ? '░' : (k < 0.7 ? '▒' : (k < 0.88 ? '·' : ','));
+          colr = sands[1 + ((rng() * 2) | 0)];
+        } else if (depth < 0.66) {
+          ch = k < 0.5 ? '▒' : (k < 0.78 ? '▓' : (k < 0.92 ? '·' : '░'));
+          colr = sands[3 + ((rng() * 2) | 0)];
+        } else {
+          ch = k < 0.62 ? '▓' : (k < 0.86 ? '▒' : '░');
+          colr = sands[5 + ((rng() * 2) | 0)];
+        }
+        if (k > 0.994) { ch = '•'; colr = '#b9ad96'; }
+        var shade = 1;
+        if (depth < 0.24) {
+          for (var ri = 0; ri < state.rocks.length; ri++) {
+            var stx = state.rocks[ri];
+            var span = (stx.w * h * 0.62) / w;
+            var dxn = Math.abs(nx - stx.x);
+            if (dxn < span) shade = Math.min(shade, 0.5 + 0.5 * (dxn / span));
+          }
+        }
+        c.globalAlpha = 0.95 * shade;
+        c.fillStyle = colr;
+        c.fillText(ch, (col + 0.5) * cw, y);
+      }
+    }
+
+    /* a few larger pebbles resting on the sand */
+    var pebbles = [[0.06, 0.9], [0.52, 0.94], [0.68, 0.885], [0.94, 0.92], [0.34, 0.975]];
+    for (var i = 0; i < pebbles.length; i++) {
+      var px = pebbles[i][0] * w, py = pebbles[i][1] * h;
+      c.globalAlpha = 0.9;
+      c.fillStyle = '#8d8877';
+      c.fillText('●', px, py);
+      c.fillStyle = '#b6b09b';
+      c.fillText('˙', px + cw * 0.5, py - lh * 0.2);
+      c.fillStyle = '#57533f';
+      c.fillText('_', px, py + lh * 0.6);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function bakeRegion(left, top, right, bottom, drawFn, quality) {
+    var pad = view.fs * 1.4;
+    var w = right - left + pad * 2;
+    var h = bottom - top + pad * 2;
+    var scale = Math.min(view.dpr, quality || 2);
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(w * scale));
+    cv.height = Math.max(1, Math.ceil(h * scale));
+    var c = cv.getContext('2d');
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.translate(pad - left, pad - top);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = view.font;
+    drawFn(c);
+    return { cv: cv, x: left - pad, y: top - pad, w: w, h: h };
+  }
+
+  function buildScenery() {
+    var fs = view.fs;
+    state.rockSprites = [];
+    for (var i = 0; i < state.rocks.length; i++) {
+      (function (st) {
+        var cx = st.x * view.w;
+        var base = groundAt(st.x) * view.h;
+        var halfW = st.w * view.h * 0.5;
+        var hpx = st.h * view.h;
+        state.rockSprites.push(bakeRegion(
+          cx - halfW - fs * 2, base - hpx - fs * 2,
+          cx + halfW + fs * 2, base + fs * 2,
+          function (c) { drawStone(c, st); }, 2
+        ));
+      })(state.rocks[i]);
+    }
+    state.woodSprite = bakeRegion(
+      view.w * 0.18, view.h * 0.44,
+      view.w * 0.53, view.h * 0.87,
+      drawDriftwood, 2
+    );
+    state.subSprite = bakeRegion(
+      0, view.h * 0.68,
+      view.w, view.h,
+      drawSubstrate, 1.6
+    );
+    needsRender = true;
+  }
+
+  /* =====================================================================
+     Plant drawing (dynamic, swaying)
+     ===================================================================== */
+  function drawStemPlant(c, p, time) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var ox = cam.x * p.par, oy = cam.y * p.par;
+    var bx = p.x * w + ox;
+    var by = groundAt(p.x) * h + oy + lh * 0.35;
+    var hpx = p.h * h;
+    var steps = Math.max(4, Math.round(hpx / lh));
+    var sway = Math.sin(time * p.rate + p.phase) * p.amp * cw * 1.5 +
+               Math.sin(time * p.rate * 0.43 + p.phase * 2.1) * p.amp * cw * 0.55;
+    var swayMul = REDUCED ? 0.45 : 1;
+
+    c.globalAlpha = p.alpha;
+    for (var s = 0; s < p.stems; s++) {
+      var off = (s - (p.stems - 1) / 2) * cw * 0.95;
+      var ph = p.phase + s * 1.9;
+      for (var i = 0; i < steps; i++) {
+        var pr = i / Math.max(1, steps - 1);
+        var x = bx + off + sway * swayMul * Math.pow(pr, 1.55) + Math.sin(pr * 3.4 + ph) * cw * 0.32;
+        var y = by - pr * hpx;
+        var shadeIdx = Math.min(6, Math.floor(((pr - 0.1) / 0.9) * 7));
+        c.fillStyle = p.shades[clamp(shadeIdx, 0, 6)];
+        c.fillText(i === steps - 1 ? "'" : (i % 2 ? '│' : '¦'), x, y);
+        if (p.leaves && i > 1 && i % 2 === 0 && i < steps - 1) {
+          var side = (i + s) % 4 < 2 ? 1 : -1;
+          c.globalAlpha = p.alpha * 0.9;
+          c.fillStyle = p.shades[clamp(shadeIdx + 2, 0, 6)];
+          c.fillText(side > 0 ? '/' : '\\', x + side * cw * 0.62, y + lh * 0.08);
+          if (i % 4 === 0) {
+            c.fillStyle = p.shades[clamp(shadeIdx + 3, 0, 6)];
+            c.fillText("'", x + side * cw * 1.16, y - lh * 0.12);
+          }
+          c.globalAlpha = p.alpha;
+        }
+      }
+    }
+  }
+
+  function drawRosette(c, p, time) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var bx = p.x * w + cam.x * p.par;
+    var by = groundAt(p.x) * h + cam.y * p.par + lh * 0.35;
+    var hpx = p.h * h;
+    var sway = Math.sin(time * p.rate + p.phase) * p.amp * cw * 0.75 * (REDUCED ? 0.4 : 1);
+    var n = 7 + ((p.amp * 2.4) | 0);
+
+    c.globalAlpha = p.alpha;
+    for (var i = 0; i < n; i++) {
+      var dir = (i / (n - 1)) * 2 - 1;
+      var ang = dir * 1.18;
+      var len = hpx * (0.52 + 0.48 * Math.cos(dir * 1.1)) * (0.82 + 0.3 * (((i * 7) % 5) / 5));
+      var steps = Math.max(3, Math.round(len / lh));
+      for (var s = 0; s < steps; s++) {
+        var pr = (s + 1) / steps;
+        var x = bx + Math.sin(ang) * len * pr * 0.92 + sway * pr * pr + dir * cw * 0.35 * pr;
+        var y = by - Math.cos(ang) * len * pr + Math.sin(pr * 3 + i) * lh * 0.14;
+        var ch = pr > 0.78 ? '`' : (dir < 0 ? '/' : '\\');
+        c.fillStyle = p.shades[clamp(Math.round(pr * 6), 0, 6)];
+        c.fillText(ch, x, y);
+      }
+    }
+  }
+
+  function drawGrass(c, p, time) {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var bx = p.x * w + cam.x * p.par;
+    var by = groundAt(p.x) * h + cam.y * p.par + lh * 0.45;
+    var blades = 4 + ((p.amp * 3) | 0);
+    var sway = Math.sin(time * p.rate + p.phase) * p.amp * cw * 1.1 * (REDUCED ? 0.4 : 1);
+    var chars = ["'", ',', '`', ';'];
+
+    c.globalAlpha = p.alpha;
+    for (var b = 0; b < blades; b++) {
+      var spread = blades > 1 ? (b / (blades - 1) - 0.5) : 0;
+      var off = spread * cw * 3.4;
+      var hpx = p.h * h * (0.65 + 0.55 * (((b * 13) % 7) / 7));
+      var dir = Math.sign(off) || 1;
+      var steps = Math.max(2, Math.round(hpx / (lh * 0.8)));
+      for (var s = 0; s < steps; s++) {
+        var pr = (s + 1) / steps;
+        var x = bx + off + sway * pr * pr + dir * pr * pr * cw * 0.9;
+        var y = by - pr * hpx;
+        c.fillStyle = p.shades[clamp(Math.round(pr * 4) + 1, 0, 6)];
+        c.fillText(s === steps - 1 ? chars[b % chars.length] : (pr > 0.5 ? '|' : ':'), x, y);
+      }
+    }
+  }
+
+  /* =====================================================================
+     Fish
+     ===================================================================== */
+  function makeFish(key, opts) {
+    opts = opts || {};
+    var sp = species[key];
+    var z = opts.z !== undefined ? opts.z : rnd(0.3, 0.98);
+    var x = opts.x !== undefined ? opts.x : rnd(0.08, 0.92);
+    var lo = sp.bottom ? sp.band[0] : Math.max(0.10, sp.band[0]);
+    var hi = Math.min(0.785, sp.band[1]);
+    var y = opts.y !== undefined ? opts.y : rnd(lo, hi);
+    var base = hexToRgb(sp.color);
+    var col = mixRgb(base, WATER, (1 - z) * 0.42);
+    var jitter = rnd(0.94, 1.08);
+    y = Math.min(y, groundAt(x) - 0.035);
+    return {
+      key: key, sp: sp, z: z, x: x, y: y,
+      vx: (Math.random() < 0.5 ? -1 : 1) * sp.cells * view.cw * 0.4,
+      vy: 0,
+      grow: opts.fry ? 0.34 : 1,
+      size: sp.size * rnd(0.9, 1.1),
+      speed: sp.cells * rnd(0.85, 1.15),
+      energy: rnd(0.6, 0.95),
+      age: rnd(0, 150),
+      curiosity: rnd(0.3, 1),
+      sociability: rnd(0.25, 1),
+      phase: rnd(0, TAU),
+      sense: rnd(0.2, 1.4),
+      state: 'cruise',
+      stateTimer: rnd(2, 6),
+      tx: rnd(0.2, 0.8),
+      ty: y,
+      dir: 1,
+      flipHold: 0,
+      anim: rnd(0, 3),
+      bodyIdx: 0,
+      fear: 0,
+      threat: null,
+      food: null,
+      fading: 0,
+      dead: false,
+      alpha: 0.45 + 0.55 * z,
+      color: rgbStr([clamp(col[0] * jitter, 0, 255), clamp(col[1] * jitter, 0, 255), clamp(col[2] * jitter, 0, 255)]),
+      wiggle: rnd(0.8, 1.5),
+      gen: opts.gen || 0
+    };
+  }
+
+  function createLife() {
+    state.fishes.length = 0;
+    state.shrimp.length = 0;
+    state.cap = clamp(Math.round(view.cols / 7), 9, 22);
+    var pool = ['neon', 'neon', 'neon', 'rasbora', 'rasbora', 'guppy', 'guppy', 'angel', 'cory', 'cory'];
+    for (var i = 0; i < state.cap; i++) {
+      var opts = { gen: 0 };
+      if (i < 4) {
+        opts.x = 0.34 + i * 0.045;
+        opts.y = 0.46 + rnd(-0.05, 0.04);
+        opts.z = rnd(0.5, 0.8);
+      }
+      state.fishes.push(makeFish(pool[i % pool.length], opts));
+    }
+    var sn = clamp(Math.round(view.cols / 22), 3, 7);
+    for (var s = 0; s < sn; s++) {
+      state.shrimp.push({
+        x: rnd(0.08, 0.92),
+        dir: Math.random() < 0.5 ? -1 : 1,
+        speed: rnd(0.008, 0.022),
+        pause: rnd(0, 3),
+        nibble: 0,
+        ph: rnd(0, TAU),
+        food: null
+      });
+    }
+    state.breedCooldown = 75;
+    state.newcomerTimer = 55;
+    state.lastFeed = 0;
+    state.food.length = 0;
+    state.bubbles.length = 0;
+  }
+
+  function distPx(ax, ay, bx, by) {
+    var dx = (ax - bx) * view.w, dy = (ay - by) * view.h;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function nearestFood(f, maxPx) {
+    var best = null, bd = maxPx * maxPx;
+    for (var i = 0; i < state.food.length; i++) {
+      var fd = state.food[i];
+      if (fd.dead) continue;
+      var dx = (fd.x - f.x) * view.w, dy = (fd.y - f.y) * view.h;
+      var d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = fd; }
+    }
+    return best;
+  }
+
+  function schoolCenter(f) {
+    var n = 0, sx = 0, sy = 0;
+    var radius = view.cw * 26;
+    for (var i = 0; i < state.fishes.length; i++) {
+      var o = state.fishes[i];
+      if (o === f || o.dead || o.fading || o.key !== f.key) continue;
+      if (distPx(f.x, f.y, o.x, o.y) < radius) { n++; sx += o.x; sy += o.y; }
+    }
+    if (n < 1) return null;
+    return { x: sx / n, y: sy / n };
+  }
+
+  function retarget(f) {
+    var sp = f.sp;
+    var x = rnd(0.10, 0.90);
+    var lo = sp.bottom ? sp.band[0] : Math.max(0.10, sp.band[0]);
+    var hi = Math.min(0.775, sp.band[1]);
+    f.tx = x;
+    f.ty = clamp(rnd(lo, hi), 0.08, groundAt(x) - 0.04);
+  }
+
+  function retargetRest(f) {
+    var p = state.plantsMid[(Math.random() * state.plantsMid.length) | 0];
+    f.tx = clamp((p ? p.x : f.x) + rnd(-0.06, 0.06), 0.06, 0.94);
+    f.ty = clamp(groundAt(f.tx) - rnd(0.05, 0.13), 0.2, 0.78);
+  }
+
+  function retargetGraze(f) {
+    f.tx = clamp(f.x + rnd(-0.22, 0.22), 0.05, 0.95);
+    f.ty = Math.min(0.79, f.sp.band[1]);
+  }
+
+  function retargetAvoid(f) {
+    var ax = Math.random() < 0.5 ? -1 : 1, ay = rnd(-0.5, 0.5);
+    if (f.threat && !f.threat.dead) {
+      var dx = (f.x - f.threat.x) * view.w;
+      var dy = (f.y - f.threat.y) * view.h;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      ax = dx / d; ay = dy / d;
+    }
+    f.tx = clamp(f.x + ax * 0.26, 0.04, 0.96);
+    f.ty = clamp(f.y + ay * 0.18, 0.07, groundAt(f.x) - 0.03);
+  }
+
+  function decideState(f) {
+    var r = Math.random();
+    if (f.fear > 0) {
+      f.state = 'avoid';
+      f.stateTimer = rnd(0.9, 1.7);
+      retargetAvoid(f);
+      return;
+    }
+    var food = nearestFood(f, view.cw * 34);
+    if (food && (f.energy < 0.55 || r < 0.3)) {
+      f.state = 'forage';
+      f.food = food;
+      f.stateTimer = rnd(3, 6);
+      return;
+    }
+    if (f.sp.school > 0.45 && schoolCenter(f) && r < 0.5) {
+      f.state = 'school';
+      f.stateTimer = rnd(3, 8);
+      return;
+    }
+    if (f.energy > 0.65 && r < 0.15) {
+      f.state = 'rest';
+      f.stateTimer = rnd(3, 7);
+      retargetRest(f);
+      return;
+    }
+    if (f.key === 'cory' && r < 0.42) {
+      f.state = 'graze';
+      f.stateTimer = rnd(4, 9);
+      retargetGraze(f);
+      return;
+    }
+    f.state = r < 0.58 ? 'cruise' : 'explore';
+    f.stateTimer = rnd(3, 9);
+    retarget(f);
+  }
+
+  function senseSurroundings(f) {
+    var food = nearestFood(f, view.cw * 22);
+    if (food && f.energy < 0.92 && Math.random() < 0.32 + f.curiosity * 0.45) {
+      f.food = food;
+      if (f.state !== 'forage') {
+        f.state = 'forage';
+        f.stateTimer = rnd(3, 6);
+      }
+    }
+    if (f.key !== 'angel' && Math.random() < 0.16) {
+      for (var i = 0; i < state.fishes.length; i++) {
+        var o = state.fishes[i];
+        if (o === f || o.dead || o.fading) continue;
+        if (o.sp.size < f.sp.size * 1.2) continue;
+        if (distPx(f.x, f.y, o.x, o.y) < view.cw * 10) {
+          f.threat = o;
+          f.fear = rnd(0.8, 1.5);
+          f.state = 'avoid';
+          f.stateTimer = rnd(0.8, 1.5);
+          retargetAvoid(f);
+          break;
+        }
+      }
+    }
+  }
+
+  function eatFood(fd) {
+    fd.dead = true;
+  }
+
+  function updateFish(f, dt) {
+    var w = view.w, h = view.h, cw = view.cw;
+    if (f.dead) return;
+
+    if (f.fading > 0) {
+      f.fading += dt;
+      f.y -= dt * 0.011;
+      f.x += Math.sin(state.t * 0.7 + f.phase) * dt * 0.006;
+      f.alpha = Math.max(0, f.alpha - dt * 0.22);
+      if (f.fading > 5.5) f.dead = true;
+      return;
+    }
+
+    f.age += dt;
+    if (f.grow < 1) f.grow = Math.min(1, f.grow + dt / 75);
+    f.anim += dt * (f.state === 'rest' ? 0.8 : 2.1);
+    f.bodyIdx = Math.floor(f.anim * 0.55) % 2;
+    if (f.fear > 0) f.fear = Math.max(0, f.fear - dt);
+
+    var speedPx = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+    f.energy = clamp(f.energy - dt * (0.0022 + speedPx / (cw * 1400)), 0.05, 1);
+    if (f.state === 'graze' && f.key === 'cory') f.energy = clamp(f.energy + dt * 0.009, 0, 1);
+
+    f.sense -= dt;
+    if (f.sense <= 0) {
+      f.sense = rnd(0.8, 1.8);
+      senseSurroundings(f);
+    }
+
+    f.stateTimer -= dt;
+    if (f.stateTimer <= 0) decideState(f);
+
+    /* resolve a live target for the current behaviour */
+    var tx = f.tx, ty = f.ty;
+    if (f.state === 'school') {
+      var cen = schoolCenter(f);
+      if (cen) { tx = cen.x; ty = cen.y; }
+    } else if (f.state === 'forage') {
+      if (!f.food || f.food.dead) f.food = nearestFood(f, cw * 40);
+      if (f.food) { tx = f.food.x; ty = f.food.y; }
+      else { decideState(f); tx = f.tx; ty = f.ty; }
+    }
+
+    var fx = f.x * w, fy = f.y * h;
+    var dx = tx * w - fx, dy = ty * h - fy;
+    var d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var mult = { cruise: 1, explore: 1.15, rest: 0.25, school: 1.05, forage: 1.5, avoid: 1.9, graze: 0.3 }[f.state] || 1;
+    var sp = f.speed * cw * mult * (0.7 + 0.5 * f.grow) * (0.78 + 0.3 * f.z);
+    var dvx = dx / d * sp;
+    var dvy = dy / d * sp;
+
+    /* organic wander */
+    dvx += Math.sin(state.t * 1.1 + f.phase) * sp * 0.22;
+    dvy += Math.cos(state.t * 0.83 + f.phase * 1.9) * sp * 0.18;
+
+    /* soft walls */
+    var margin = Math.min(w, h) * 0.05;
+    if (fx < margin) dvx += (margin - fx) * 1.1;
+    if (fx > w - margin) dvx -= (fx - (w - margin)) * 1.1;
+    var floorY = groundAt(f.x) * h;
+    if (fy > floorY - cw * 1.3) dvy -= (fy - (floorY - cw * 1.3)) * 1.2;
+    if (fy < h * 0.06) dvy += (h * 0.06 - fy) * 1.4;
+
+    /* stones are solid-ish: steer around their mass */
+    for (var i = 0; i < state.rocks.length; i++) {
+      var st = state.rocks[i];
+      var sx = st.x * w;
+      var sy = groundAt(st.x) * h - st.h * h * 0.5;
+      var rx = st.w * h * 0.5 + cw * 1.6;
+      var ry = st.h * h * 0.5 + cw * 1.4;
+      var ex = (fx - sx) / rx, ey = (fy - sy) / ry;
+      var e2 = ex * ex + ey * ey;
+      if (e2 < 1.35 && e2 > 0.0001) {
+        var el = Math.sqrt(e2);
+        var push = (1.35 - e2) * sp * 1.3;
+        dvx += ex / el * push;
+        dvy += ey / el * push;
+      }
+    }
+
+    /* personal space */
+    for (var j = 0; j < state.fishes.length; j++) {
+      var o = state.fishes[j];
+      if (o === f || o.dead || o.fading) continue;
+      var ddx = (f.x - o.x) * w, ddy = (f.y - o.y) * h;
+      var dd2 = ddx * ddx + ddy * ddy;
+      var rr = cw * 3.4;
+      if (dd2 < rr * rr && dd2 > 0.01) {
+        var dd = Math.sqrt(dd2);
+        var push2 = (1 - dd / rr) * sp * 1.05;
+        dvx += ddx / dd * push2;
+        dvy += ddy / dd * push2;
+      }
+    }
+
+    var turn = f.state === 'avoid' ? 6 : (f.state === 'rest' ? 1.7 : 3.1);
+    var k = 1 - Math.exp(-turn * dt);
+    f.vx += (dvx - f.vx) * k;
+    f.vy += (dvy - f.vy) * k;
+
+    var maxSp = sp * 1.3 + cw * 0.2;
+    var mag = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+    if (mag > maxSp) { f.vx *= maxSp / mag; f.vy *= maxSp / mag; }
+
+    f.x += f.vx * dt / w;
+    f.y += f.vy * dt / h;
+
+    var minY = h * 0.055;
+    var maxY = groundAt(clamp(f.x, 0, 1)) * h - cw * 0.95;
+    if (f.y * h < minY) { f.y = minY / h; if (f.vy < 0) f.vy *= -0.35; }
+    if (f.y * h > maxY) { f.y = maxY / h; if (f.vy > 0) f.vy *= -0.4; }
+    if (f.x < 0.03) { f.x = 0.03; if (f.vx < 0) f.vx *= -0.5; }
+    if (f.x > 0.97) { f.x = 0.97; if (f.vx > 0) f.vx *= -0.5; }
+
+    if (Math.abs(f.vx) > cw * 0.35) {
+      var want = f.vx > 0 ? 1 : -1;
+      if (want !== f.dir) {
+        f.flipHold += dt;
+        if (f.flipHold > 0.12) { f.dir = want; f.flipHold = 0; }
+      } else f.flipHold = 0;
+    }
+
+    /* feeding: food close to the mouth is eaten */
+    if (f.food && !f.food.dead) {
+      if (distPx(f.x, f.y, f.food.x, f.food.y) < cw * 1.5) {
+        eatFood(f.food);
+        f.energy = clamp(f.energy + 0.26, 0, 1);
+        f.food = null;
+        f.state = 'cruise';
+        f.stateTimer = rnd(2, 5);
+        retarget(f);
+      }
+    } else if (f.energy < 0.6) {
+      var near = nearestFood(f, cw * 2.2);
+      if (near) {
+        eatFood(near);
+        f.energy = clamp(f.energy + 0.26, 0, 1);
+      }
+    }
+  }
+
+  /* =====================================================================
+     Shrimp, food, bubbles, motes
+     ===================================================================== */
+  function updateShrimp(s, dt) {
+    var gy = groundAt(s.x);
+    if (s.pause > 0) {
+      s.pause -= dt;
+      return;
+    }
+    s.x += s.dir * s.speed * dt;
+    if (s.x > 0.95 || s.x < 0.05) {
+      s.dir *= -1;
+      s.x = clamp(s.x, 0.05, 0.95);
+      s.pause = rnd(1, 3);
+    }
+    if (Math.random() < dt * 0.35) {
+      s.pause = rnd(0.6, 2.6);
+      if (Math.random() < 0.4) s.dir *= -1;
+    }
+    if (Math.random() < dt * 0.08) {
+      s.speed = rnd(0.008, 0.024);
+    }
+
+    /* forage settled food */
+    if (!s.food || s.food.dead) {
+      s.food = null;
+      for (var i = 0; i < state.food.length; i++) {
+        var fd = state.food[i];
+        if (fd.dead || !fd.settled) continue;
+        if (distPx(s.x, gy, fd.x, fd.y) < view.cw * 3.5) { s.food = fd; break; }
+      }
+    }
+    if (s.food && !s.food.dead) {
+      s.nibble += dt;
+      if (s.nibble > 1.6) {
+        eatFood(s.food);
+        s.food = null;
+        s.nibble = 0;
+      }
+    } else {
+      s.nibble = 0;
+    }
+  }
+
+  function updateFood(dt) {
+    for (var i = 0; i < state.food.length; i++) {
+      var fd = state.food[i];
+      if (fd.dead) continue;
+      fd.life -= dt;
+      if (fd.life <= 0) { fd.dead = true; continue; }
+      if (!fd.settled) {
+        fd.vy = Math.min(0.075, fd.vy + dt * 0.02);
+        fd.x += fd.vx * dt;
+        fd.y += fd.vy * dt;
+        var gy = groundAt(fd.x) - 0.012;
+        if (fd.y >= gy) {
+          fd.y = gy;
+          fd.settled = true;
+          fd.vx = 0;
+          fd.vy = 0;
+        }
+      } else {
+        fd.x += Math.sin(state.t * 0.6 + fd.phase) * dt * 0.0015;
+      }
+    }
+  }
+
+  function updateBubbles(dt) {
+    state.bubbleTimer -= dt;
+    if (state.bubbleTimer <= 0) {
+      state.bubbleTimer = rnd(0.5, 1.5);
+      var sources = [0.37, 0.62, 0.78, 0.9];
+      var count = 1 + ((Math.random() * 2) | 0);
+      for (var i = 0; i < count && state.bubbles.length < 46; i++) {
+        var sx = pick(sources) + rnd(-0.03, 0.03);
+        state.bubbles.push({
+          x: sx, y: groundAt(sx) - 0.01,
+          vy: rnd(0.028, 0.06), ph: rnd(0, TAU), sway: rnd(0.004, 0.012),
+          size: rnd(0.55, 1.1)
+        });
+      }
+    }
+    for (var b = state.bubbles.length - 1; b >= 0; b--) {
+      var bb = state.bubbles[b];
+      bb.y -= bb.vy * dt;
+      bb.x += Math.sin(state.t * 2.2 + bb.ph) * bb.sway * dt;
+      if (bb.y < 0.03) state.bubbles.splice(b, 1);
+    }
+  }
+
+  function updateMotes(dt) {
+    for (var i = 0; i < state.motes.length; i++) {
+      var m = state.motes[i];
+      m.y -= m.sp * dt;
+      m.x += Math.sin(state.t * 0.25 + m.ph) * dt * 0.0035;
+      if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+      if (m.x < -0.02) m.x = 1.02;
+      if (m.x > 1.02) m.x = -0.02;
+    }
+  }
+
+  function updateEcology(dt) {
+    state.breedCooldown = Math.max(0, state.breedCooldown - dt);
+    state.newcomerTimer -= dt;
+    state.ecology -= dt;
+    state.gardenTimer -= dt;
+    if (state.ecology > 0) return;
+    state.ecology = rnd(1.0, 1.4);
+
+    /* rare, gentle breeding when the tank has room and parents are thriving */
+    if (state.breedCooldown <= 0 && state.fishes.length < state.cap) {
+      for (var i = 0; i < state.fishes.length; i++) {
+        var a = state.fishes[i];
+        if (a.dead || a.fading || a.grow < 0.9 || a.energy < 0.8 || a.age < 40) continue;
+        for (var j = i + 1; j < state.fishes.length; j++) {
+          var b = state.fishes[j];
+          if (b.dead || b.fading || b.key !== a.key || b.grow < 0.9 || b.energy < 0.8 || b.age < 40) continue;
+          if (distPx(a.x, a.y, b.x, b.y) > view.cw * 34) continue;
+          if (Math.random() > 0.22) continue;
+          var fry = makeFish(a.key, {
+            fry: true,
+            x: clamp((a.x + b.x) / 2 + rnd(-0.03, 0.03), 0.08, 0.92),
+            y: clamp((a.y + b.y) / 2 + rnd(-0.04, 0.02), 0.14, 0.76),
+            z: rnd(0.5, 0.9),
+            gen: Math.min(3, Math.max(a.gen, b.gen) + 1)
+          });
+          state.fishes.push(fry);
+          a.energy = clamp(a.energy - 0.22, 0, 1);
+          b.energy = clamp(b.energy - 0.22, 0, 1);
+          state.breedCooldown = rnd(80, 150);
+          for (var k = 0; k < 4; k++) {
+            state.bubbles.push({ x: fry.x, y: fry.y, vy: rnd(0.03, 0.06), ph: rnd(0, TAU), sway: 0.008, size: 0.7 });
+          }
+          return;
+        }
+      }
+    }
+
+    /* a newcomer drifts in if the tank becomes too quiet */
+    if (state.newcomerTimer <= 0 && state.fishes.length < Math.max(6, state.cap * 0.45)) {
+      state.newcomerTimer = rnd(55, 95);
+      var fromLeft = Math.random() < 0.5;
+      var key = pick(['neon', 'rasbora', 'guppy', 'cory']);
+      var nf = makeFish(key, { x: fromLeft ? 0.02 : 0.98, y: rnd(0.3, 0.65), z: rnd(0.55, 0.95) });
+      nf.vx = (fromLeft ? 1 : -1) * nf.speed * view.cw;
+      nf.dir = fromLeft ? 1 : -1;
+      state.fishes.push(nf);
+    }
+
+    /* the occasional snack drifts down from the plants, so the tank can self-sustain */
+    if (state.gardenTimer <= 0) {
+      state.gardenTimer = rnd(9, 20);
+      var alive = 0;
+      for (var q = 0; q < state.food.length; q++) if (!state.food[q].dead) alive++;
+      if (alive < FOOD_CAP - 8 && state.fishes.length > 0) {
+        var src = pick(state.plantsMid);
+        var n = 1 + ((Math.random() * 2) | 0);
+        for (var z2 = 0; z2 < n; z2++) {
+          state.food.push({
+            x: clamp(src.x + rnd(-0.04, 0.04), 0.04, 0.96),
+            y: clamp(groundAt(src.x) - src.h - rnd(0, 0.03), 0.12, 0.7),
+            vx: rnd(-0.004, 0.004), vy: rnd(0.004, 0.012),
+            settled: false, life: rnd(16, 26), phase: rnd(0, TAU), size: rnd(0.6, 0.9)
+          });
+        }
+      }
+    }
+
+    /* very old fish quietly fade into the haze */
+    if (state.fishes.length > Math.max(7, state.cap * 0.4)) {
+      for (var e = 0; e < state.fishes.length; e++) {
+        var old = state.fishes[e];
+        if (old.dead || old.fading > 0) continue;
+        if (old.age > 300 + old.phase * 12 && Math.random() < 0.08) {
+          old.fading = 0.01;
+          old.state = 'cruise';
+          break;
+        }
+      }
+    }
+  }
+
+  function compactFood() {
+    var out = [];
+    for (var i = 0; i < state.food.length; i++) if (!state.food[i].dead) out.push(state.food[i]);
+    state.food = out;
+    var fish = [];
+    for (var j = 0; j < state.fishes.length; j++) if (!state.fishes[j].dead) fish.push(state.fishes[j]);
+    state.fishes = fish;
+  }
+
+  /* =====================================================================
+     Feeding
+     ===================================================================== */
+  var ripplesCap = 6;
+
+  function feedAt(nx, ny) {
+    var now = performance.now();
+    if (now - state.lastFeed < 300) return;
+    var alive = 0;
+    for (var i = 0; i < state.food.length; i++) if (!state.food[i].dead) alive++;
+    if (alive >= FOOD_CAP) return;
+    state.lastFeed = now;
+    var amount = 4 + ((Math.random() * 3) | 0);
+    amount = Math.min(amount, FOOD_CAP - alive);
+    for (var n = 0; n < amount; n++) {
+      state.food.push({
+        x: clamp(nx + rnd(-0.014, 0.014), 0.03, 0.97),
+        y: clamp(ny + rnd(-0.018, 0.014), 0.06, groundAt(nx) - 0.02),
+        vx: rnd(-0.006, 0.006),
+        vy: rnd(0.012, 0.03),
+        settled: false,
+        life: rnd(20, 30),
+        phase: rnd(0, TAU),
+        size: rnd(0.7, 1.05)
+      });
+    }
+    if (state.ripples.length > ripplesCap) state.ripples.shift();
+    state.ripples.push({ x: nx, y: ny, life: 0 });
+    needsRender = true;
+    for (var j = 0; j < state.fishes.length; j++) {
+      var f = state.fishes[j];
+      f.sense = Math.min(f.sense, rnd(0.02, 0.3));
+      if (!f.dead && distPx(f.x, f.y, nx, ny) < view.cw * 34 && Math.random() < 0.55) {
+        f.food = nearestFood(f, view.cw * 40);
+        if (f.food) { f.state = 'forage'; f.stateTimer = rnd(3, 6); }
+      }
+    }
+  }
+
+  function feedCenter() {
+    feedAt(clamp(rnd(0.35, 0.65), 0.05, 0.95), clamp(groundAt(0.5) - 0.28, 0.1, 0.7));
+  }
+
+  /* =====================================================================
+     Rendering
+     ===================================================================== */
+  function drawLayerSprite(sp, par) {
+    if (!sp) return;
+    ctx.drawImage(sp.cv, sp.x + cam.x * par, sp.y + cam.y * par, sp.w, sp.h);
+  }
+
+  function drawFarPlants() {
+    var w = view.w, h = view.h, cw = view.cw, lh = view.lh;
+    var ox = cam.x * 0.3, oy = cam.y * 0.3;
+    ctx.globalAlpha = 0.5;
+    ctx.font = view.font;
+    for (var i = 0; i < state.farPlants.length; i++) {
+      var p = state.farPlants[i];
+      var bx = p.x * w + ox;
+      var by = groundAt(p.x) * h + oy;
+      var hpx = p.h * h;
+      ctx.fillStyle = rgbStr(p.rgb);
+      for (var s = 0; s < p.stems; s++) {
+        var off = (s - (p.stems - 1) / 2) * cw * 0.9;
+        var steps = Math.max(3, Math.round(hpx / lh));
+        for (var k = 0; k < steps; k++) {
+          var pr = k / Math.max(1, steps - 1);
+          var x = bx + off + Math.sin(pr * 3 + i) * cw * 0.7 + Math.sin(state.t * 0.4 + i) * cw * 0.3 * pr;
+          var y = by - pr * hpx;
+          ctx.fillText(k === steps - 1 ? ',' : '│', x, y);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPlants(list, time) {
+    ctx.font = view.font;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.type === 'stem') drawStemPlant(ctx, p, time);
+      else if (p.type === 'rosette') drawRosette(ctx, p, time);
+      else drawGrass(ctx, p, time);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFish(f) {
+    var par = 0.35 + 0.65 * f.z;
+    var x = f.x * view.w + cam.x * par;
+    var y = f.y * view.h + cam.y * par + Math.sin(state.t * 3.1 * f.wiggle + f.phase) * view.cw * 0.14;
+    var scale = (0.42 + 0.58 * f.grow) * (0.72 + 0.34 * f.z);
+    var px = view.fs * f.size * scale * 0.94;
+    if (px < 3) return;
+    var body = f.sp.body[f.bodyIdx];
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (f.dir < 0) ctx.scale(-1, 1);
+    ctx.rotate(clamp(f.vy / (view.cw * 8), -0.3, 0.3) * 0.8);
+    ctx.font = px.toFixed(1) + 'px ' + FONT;
+    ctx.globalAlpha = f.alpha * (f.fading ? Math.max(0, 1 - f.fading / 5.5) : 1);
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = 'rgba(0,8,12,0.55)';
+    ctx.shadowBlur = Math.max(1, px * 0.22);
+    ctx.shadowOffsetY = Math.max(1, px * 0.08);
+    ctx.fillText(body, 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFishRange(minZ, maxZ) {
+    for (var i = 0; i < state.fishes.length; i++) {
+      var f = state.fishes[i];
+      if (f.dead || f.z < minZ || f.z >= maxZ) continue;
+      drawFish(f);
+    }
+  }
+
+  function drawShrimp() {
+    var font = (view.fs * 0.56).toFixed(1) + 'px ' + FONT;
+    ctx.font = font;
+    for (var i = 0; i < state.shrimp.length; i++) {
+      var s = state.shrimp[i];
+      var x = s.x * view.w + cam.x;
+      var y = groundAt(s.x) * view.h + cam.y + view.lh * 0.1 + Math.sin(state.t * 2.3 + s.ph) * view.lh * 0.12;
+      ctx.save();
+      ctx.translate(x, y);
+      if (s.dir < 0) ctx.scale(-1, 1);
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = i % 3 === 0 ? '#ff9d80' : '#ff826a';
+      ctx.shadowColor = 'rgba(0,8,10,0.5)';
+      ctx.shadowBlur = 1.5;
+      ctx.fillText(s.nibble > 0 ? '~<°>~' : '~<·>~', 0, 0);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFood() {
+    var font = (view.fs * 0.62).toFixed(1) + 'px ' + FONT;
+    ctx.font = font;
+    for (var i = 0; i < state.food.length; i++) {
+      var fd = state.food[i];
+      if (fd.dead) continue;
+      var x = fd.x * view.w + cam.x * 0.96;
+      var y = fd.y * view.h + cam.y * 0.96;
+      var fade = fd.life < 4 ? clamp(fd.life / 4, 0, 1) : 1;
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.fillStyle = fd.settled ? '#e8c184' : '#ffd79a';
+      ctx.fillText(fd.settled ? '·' : '•', x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBubbles() {
+    ctx.font = (view.fs * 0.58).toFixed(1) + 'px ' + FONT;
+    for (var i = 0; i < state.bubbles.length; i++) {
+      var b = state.bubbles[i];
+      var x = b.x * view.w + cam.x * 0.9 + Math.sin(state.t * 1.7 + b.ph) * view.cw * 0.5;
+      var y = b.y * view.h + cam.y * 0.9;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#a9e9e2';
+      ctx.fillText(b.size > 0.85 ? 'o' : '°', x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawRipples() {
+    ctx.font = (view.fs * 0.7).toFixed(1) + 'px ' + FONT;
+    for (var i = 0; i < state.ripples.length; i++) {
+      var r = state.ripples[i];
+      var rad = r.life * view.cw * 7;
+      ctx.globalAlpha = Math.max(0, 0.5 - r.life * 0.45);
+      ctx.fillStyle = '#bfeee4';
+      for (var a = 0; a < 7; a++) {
+        var ang = (a / 7) * TAU;
+        ctx.fillText('·', r.x * view.w + Math.cos(ang) * rad, r.y * view.h + Math.sin(ang) * rad * 0.7);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMotes() {
+    ctx.font = (view.fs * 0.5).toFixed(1) + 'px ' + FONT;
+    for (var i = 0; i < state.motes.length; i++) {
+      var m = state.motes[i];
+      var par = 0.25 + 0.9 * m.z;
+      ctx.globalAlpha = 0.14 + 0.34 * m.z;
+      ctx.fillStyle = m.z > 0.6 ? '#c3e8df' : '#8fc4c0';
+      ctx.fillText(m.ch, m.x * view.w + cam.x * par, m.y * view.h + cam.y * par);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawRays() {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    var w = view.w, h = view.h;
+    for (var i = 0; i < rays.length; i++) {
+      var r = rays[i];
+      var sway = Math.sin(state.t * 0.09 + i * 1.7) * w * (REDUCED ? 0.004 : 0.012);
+      ctx.globalAlpha = (0.55 + 0.35 * Math.sin(state.t * 0.21 + i * 2.3)) * (REDUCED ? 0.6 : 1);
+      ctx.fillStyle = r.grad;
+      ctx.beginPath();
+      ctx.moveTo(r.x + sway, -10);
+      ctx.lineTo(r.x + r.w + sway, -10);
+      ctx.lineTo(r.x + r.w - w * 0.16 + sway * 1.8, h * 0.92);
+      ctx.lineTo(r.x - w * 0.13 + sway * 1.8, h * 0.92);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSurface() {
+    var w = view.w;
+    var y = view.lh * 0.75;
+    var n = Math.max(8, Math.round(w / (view.cw * 6)));
+    ctx.font = view.font;
+    ctx.fillStyle = '#c7f2ea';
+    for (var i = 0; i < n; i++) {
+      var x = ((i / n) * w + Math.sin(state.t * 0.3 + i) * w * 0.012 + w) % w;
+      ctx.globalAlpha = 0.1 + 0.1 * Math.sin(state.t * 0.8 + i);
+      ctx.fillText(i % 3 ? '~' : '-', x, y + Math.sin(state.t * 0.9 + i * 1.3) * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    if (!waterGrad) return;
+    var w = view.w, h = view.h;
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    drawRays();
+
+    drawFarPlants();
+
+    ctx.save();
+    drawPlants(state.plantsBg, state.t);
+    ctx.restore();
+
+    drawFishRange(0, 0.44);
+
+    for (var i = 0; i < state.rockSprites.length; i++) drawLayerSprite(state.rockSprites[i], 0.72);
+    drawLayerSprite(state.woodSprite, 0.76);
+
+    drawPlants(state.plantsMid, state.t);
+
+    drawFishRange(0.44, 1.01);
+
+    drawBubbles();
+
+    drawLayerSprite(state.subSprite, 1.0);
+
+    drawShrimp();
+    drawFood();
+    drawRipples();
+    drawPlants(state.grass, state.t);
+
+    drawMotes();
+
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = vignGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    drawSurface();
+  }
+
+  /* =====================================================================
+     Simulation step
+     ===================================================================== */
+  function update(dt) {
+    var t = state.t;
+
+    var camTX = 0, camTY = 0;
+    if (!REDUCED) {
+      camTX = pointer.x * 7 + Math.sin(t * 0.12) * 5;
+      camTY = pointer.y * 5 + Math.cos(t * 0.1) * 3;
+    }
+    var ck = 1 - Math.exp(-dt * 1.2);
+    cam.x += (camTX - cam.x) * ck;
+    cam.y += (camTY - cam.y) * ck;
+
+    for (var i = 0; i < state.fishes.length; i++) updateFish(state.fishes[i], dt);
+    for (var s = 0; s < state.shrimp.length; s++) updateShrimp(state.shrimp[s], dt);
+    updateFood(dt);
+    updateBubbles(dt);
+    updateMotes(dt);
+    updateEcology(dt);
+
+    for (var r = state.ripples.length - 1; r >= 0; r--) {
+      state.ripples[r].life += dt;
+      if (state.ripples[r].life > 1.1) state.ripples.splice(r, 1);
+    }
+
+    state.cleanup -= dt;
+    if (state.cleanup <= 0) {
+      state.cleanup = 0.5;
+      compactFood();
+    }
+  }
+
+  function frame(ts) {
+    rafId = requestAnimationFrame(frame);
+    if (!lastTs) lastTs = ts;
+    var dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (document.hidden) return;
+
+    if (state.paused) {
+      if (needsRender) { needsRender = false; render(); }
+      return;
+    }
+
+    dt = Math.min(dt, 0.05);
+    state.t += dt;
+    update(dt);
+    render();
+    state.uiClock += dt;
+    if (state.uiClock > 0.45) {
+      state.uiClock = 0;
+      updateStats();
+    }
+  }
+
+  /* =====================================================================
+     UI, keyboard, fullscreen, sound
+     ===================================================================== */
+  var ui = {
+    stats: document.getElementById('stats'),
+    pause: document.getElementById('btnPause'),
+    feed: document.getElementById('btnFeed'),
+    reset: document.getElementById('btnReset'),
+    full: document.getElementById('btnFull'),
+    sound: document.getElementById('btnSound'),
+    idle: document.getElementById('btnIdle'),
+    panel: document.querySelector('.panel'),
+    live: document.getElementById('live')
+  };
+
+  function labelOf(btn) { return btn.querySelector('.label'); }
+
+  function announce(msg) {
+    if (!ui.live) return;
+    ui.live.textContent = msg;
+    clearTimeout(announce.timer);
+    announce.timer = setTimeout(function () {
+      if (ui.live.textContent === msg) ui.live.textContent = '';
+    }, 2600);
+  }
+
+  function updateStats() {
+    var txt = state.fishes.length + ' fish · ' + state.shrimp.length + ' shrimp';
+    if (ui.stats && ui.stats.textContent !== txt) ui.stats.textContent = txt;
+  }
+
+  function setPaused(value) {
+    state.paused = value;
+    ui.pause.setAttribute('aria-pressed', String(value));
+    labelOf(ui.pause).textContent = value ? 'Resume' : 'Pause';
+    needsRender = true;
+    announce(value ? 'Simulation paused.' : 'Simulation resumed.');
+  }
+
+  function togglePause() { setPaused(!state.paused); }
+
+  function resetAquarium() {
+    state.seed = (Math.random() * 1e9) | 0;
+    state.t = 0;
+    cam.x = 0; cam.y = 0;
+    buildScene();
+    buildScenery();
+    createLife();
+    updateStats();
+    needsRender = true;
+    announce('Aquarium reset.');
+  }
+
+  var audio = { ctx: null, master: null, on: false, timer: 0 };
+
+  function initAudio() {
+    if (audio.ctx) return true;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      var ac = new AC();
+      var master = ac.createGain();
+      master.gain.value = 0;
+      master.connect(ac.destination);
+      var len = Math.floor(ac.sampleRate * 3);
+      var buf = ac.createBuffer(1, len, ac.sampleRate);
+      var data = buf.getChannelData(0);
+      var lastOut = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        data[i] = lastOut * 3.5;
+      }
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      var lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 380;
+      lp.Q.value = 0.6;
+      var ng = ac.createGain();
+      ng.gain.value = 0.14;
+      src.connect(lp);
+      lp.connect(ng);
+      ng.connect(master);
+      src.start();
+      audio.ctx = ac;
+      audio.master = master;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function blip(delay) {
+    if (!audio.on || !audio.ctx) return;
+    var ac = audio.ctx;
+    var t0 = ac.currentTime + (delay || 0);
+    var osc = ac.createOscillator();
+    var g = ac.createGain();
+    osc.type = 'sine';
+    var f0 = 320 + Math.random() * 520;
+    osc.frequency.setValueAtTime(f0, t0);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.35, t0 + 0.18);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+    osc.connect(g);
+    g.connect(audio.master);
+    osc.start(t0);
+    osc.stop(t0 + 0.36);
+  }
+
+  function scheduleBlips() {
+    clearTimeout(audio.timer);
+    if (!audio.on) return;
+    audio.timer = setTimeout(function () {
+      if (!audio.on) return;
+      if (!document.hidden) blip(0);
+      scheduleBlips();
+    }, 2400 + Math.random() * 5200);
+  }
+
+  function toggleSound() {
+    if (!audio.on) {
+      if (!initAudio()) { announce('Sound is not supported in this browser.'); return; }
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+      audio.master.gain.setTargetAtTime(0.7, audio.ctx.currentTime, 0.4);
+      audio.on = true;
+      ui.sound.setAttribute('aria-pressed', 'true');
+      blip(0.1);
+      scheduleBlips();
+      announce('Sound on.');
+    } else {
+      audio.on = false;
+      clearTimeout(audio.timer);
+      if (audio.master) audio.master.gain.setTargetAtTime(0.0001, audio.ctx.currentTime, 0.25);
+      ui.sound.setAttribute('aria-pressed', 'false');
+      announce('Sound off.');
+    }
+  }
+
+  function toggleFullscreen() {
+    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFs) {
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) { announce('Fullscreen is not available in this browser.'); return; }
+      var result;
+      try { result = req.call(el); } catch (e) { announce('Fullscreen is not available in this browser.'); return; }
+      if (result && result.catch) result.catch(function () { announce('Fullscreen was blocked by the browser.'); });
+    } else {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) {
+        var p;
+        try { p = exit.call(document); } catch (e) { p = null; }
+        if (p && p.catch) p.catch(function () {});
+      }
+    }
+  }
+
+  function onFullscreenChange() {
+    var fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    labelOf(ui.full).textContent = fs ? 'Windowed' : 'Fullscreen';
+    ui.full.setAttribute('aria-label', fs ? 'Exit fullscreen' : 'Enter fullscreen');
+    setTimeout(function () {
+      computeView();
+      buildGradients();
+      buildScenery();
+      needsRender = true;
+    }, 60);
+  }
+
+  function markActive() {
+    document.body.classList.remove('idle');
+    clearTimeout(idleTimer);
+    if (!state.autoHide) return;
+    idleTimer = setTimeout(function () {
+      if (ui.panel && ui.panel.contains(document.activeElement)) return;
+      document.body.classList.add('idle');
+    }, IDLE_MS);
+  }
+
+  function toggleAutoHide() {
+    state.autoHide = !state.autoHide;
+    ui.idle.setAttribute('aria-pressed', String(state.autoHide));
+    if (!state.autoHide) {
+      clearTimeout(idleTimer);
+      document.body.classList.remove('idle');
+      announce('Controls will stay visible.');
+    } else {
+      markActive();
+      announce('Controls hide when idle.');
+    }
+  }
+
+  function hideChromeNow() {
+    if (state.autoHide) {
+      clearTimeout(idleTimer);
+      document.body.classList.add('idle');
+    }
+  }
+
+  /* =====================================================================
+     Wiring
+     ===================================================================== */
+  ui.pause.addEventListener('click', function () { togglePause(); markActive(); });
+  ui.feed.addEventListener('click', function () { feedCenter(); markActive(); });
+  ui.reset.addEventListener('click', function () { resetAquarium(); markActive(); });
+  ui.full.addEventListener('click', function () { toggleFullscreen(); markActive(); });
+  ui.sound.addEventListener('click', function () { toggleSound(); markActive(); });
+  ui.idle.addEventListener('click', function () { toggleAutoHide(); markActive(); });
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button > 0) return;
+    var rect = canvas.getBoundingClientRect();
+    var nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+    var ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+    if (nx < 0 || ny < 0 || nx > 1 || ny > 1) return;
+    feedAt(nx, clamp(ny, 0.06, groundAt(nx) - 0.03));
+    markActive();
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    pointer.x = clamp((e.clientX / view.w - 0.5) * 2, -1, 1);
+    pointer.y = clamp((e.clientY / view.h - 0.5) * 2, -1, 1);
+    markActive();
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', markActive, { passive: true });
+  window.addEventListener('focusin', markActive);
+  window.addEventListener('touchstart', markActive, { passive: true });
+  window.addEventListener('wheel', markActive, { passive: true });
+
+  window.addEventListener('keydown', function (e) {
+    var tag = e.target && e.target.tagName ? e.target.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) { markActive(); return; }
+    var key = (e.key || '').toLowerCase();
+    if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A') {
+      e.preventDefault();
+      togglePause();
+    } else if (key === 'r') {
+      resetAquarium();
+    } else if (key === 'f') {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (key === 'm') {
+      toggleSound();
+    } else if (key === 'h') {
+      hideChromeNow();
+    } else if (key === 'e') {
+      feedCenter();
+    }
+    markActive();
+  });
+
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+  document.addEventListener('visibilitychange', function () {
+    lastTs = 0;
+    if (!audio.ctx) return;
+    if (document.hidden) {
+      if (audio.ctx.state === 'running') audio.ctx.suspend();
+    } else if (audio.on && audio.ctx.state === 'suspended') {
+      audio.ctx.resume();
+    }
+  });
+
+  var resizeRaf = 0;
+  function onResize() {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(function () {
+      resizeRaf = 0;
+      computeView();
+      buildGradients();
+      buildScenery();
+      updateStats();
+      needsRender = true;
+    });
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (motionQuery && motionQuery.addEventListener) {
+    motionQuery.addEventListener('change', function (e) {
+      REDUCED = e.matches;
+      needsRender = true;
+    });
+  }
+
+  window.addEventListener('pagehide', function () {
+    clearTimeout(idleTimer);
+    clearTimeout(audio.timer);
+    cancelAnimationFrame(rafId);
+    if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend();
+  });
+
+  /* =====================================================================
+     Boot
+     ===================================================================== */
+  computeView();
+  state.seed = (Math.random() * 1e9) | 0;
+  buildScene();
+  buildGradients();
+  buildScenery();
+  createLife();
+  updateStats();
+  markActive();
+  render();
+  rafId = requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
